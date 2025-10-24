@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Maikel AI Dashboard (Fixed Buttons)</title>
+<style>
+body { font-family:'Segoe UI', sans-serif; margin:0; background:#f5f6fa; color:#2c3e50; }
+h1{text-align:center;margin:20px 0;}
+.container{max-width:1200px;margin:auto;padding:20px;}
+.card{background:white;border-radius:8px;padding:15px;margin-bottom:15px;box-shadow:0 3px 6px rgba(0,0,0,0.1);}
+.card .text{margin-bottom:10px;}
+button{cursor:pointer;border:none;border-radius:6px;padding:6px 12px;background:#1abc9c;color:white;margin:2px;transition:0.3s;}
+button:hover{background:#16a085;}
+input{width:100%;padding:10px;margin:5px 0;border-radius:6px;border:1px solid #ccc;font-size:16px;}
+.response{margin-top:10px;padding:10px;background:#ecf0f1;border-radius:6px;white-space:pre-wrap;}
+</style>
+</head>
+<body>
+
+<h1>Maikel AI Dashboard</h1>
+<div class="container">
+  <h3>OpenAI API Key</h3>
+  <input type="password" id="apiKeyInput" placeholder="sk-..." />
+  <button id="saveKeyBtn">Save API Key</button>
+</div>
+
+<div class="container">
+  <h3>Favorites / Prompts</h3>
+  <div id="favoritesContainer"></div>
+</div>
+
+<script>
+/* === Master Persona === */
+const masterPersona = `You are Maikel, my AI mentor and business strategist.
+- Act as my personal mentor.
+- Give clear, step-by-step instructions.
+- Friendly and slightly humorous tone.
+`;
+
+/* === Local Storage Data === */
+let apiKey = localStorage.getItem('maikel_api_key') || '';
+let taskPrompts = {
+  1:{text:"Generate 5 AI-powered passive income ideas I can start this week.", category:"AI Ideas"},
+  2:{text:"Create a 7-day social media content calendar for my brand.", category:"Marketing"},
+  3:{text:"Plan a 7-day AI skill growth sprint, including daily exercises.", category:"Growth"}
+};
+let favorites = [1,2,3];
+
+/* === Save API Key === */
+document.getElementById('saveKeyBtn').addEventListener('click', ()=>{
+  const key = document.getElementById('apiKeyInput').value.trim();
+  if(!key){alert("Enter a valid API key."); return;}
+  apiKey = key;
+  localStorage.setItem('maikel_api_key', apiKey);
+  alert("API key saved ✅");
+});
+
+/* === Render Favorites / Prompts === */
+const container = document.getElementById('favoritesContainer');
+function populateFavorites(){
+  container.innerHTML = '';
+  favorites.forEach(id=>{
+    const prompt = taskPrompts[id];
+    if(!prompt) return;
+    const card = document.createElement('div'); card.className='card';
+    const textDiv = document.createElement('div'); textDiv.className='text'; textDiv.innerText = `Prompt ${id}: ${prompt.text}`;
+    const sendBtn = document.createElement('button'); sendBtn.className='send-btn'; sendBtn.innerText='Send to ChatGPT';
+    const copyBtn = document.createElement('button'); copyBtn.className='copy-btn'; copyBtn.innerText='Copy';
+    const responseDiv = document.createElement('div'); responseDiv.className='response';
+    card.appendChild(textDiv); card.appendChild(sendBtn); card.appendChild(copyBtn); card.appendChild(responseDiv);
+    container.appendChild(card);
+  });
+}
+
+/* === Event Delegation for Buttons === */
+document.addEventListener('click', function(e){
+  const cardDiv = e.target.closest('.card');
+  if(!cardDiv) return;
+
+  /* Send to ChatGPT */
+  if(e.target.classList.contains('send-btn')){
+    const promptText = cardDiv.querySelector('.text').innerText.replace(/^Prompt \d+: /,'');
+    sendPromptToAPI(promptText, cardDiv);
+  }
+
+  /* Copy Prompt */
+  if(e.target.classList.contains('copy-btn')){
+    const promptText = cardDiv.querySelector('.text').innerText.replace(/^Prompt \d+: /,'');
+    navigator.clipboard.writeText(masterPersona+"\n"+promptText).then(()=>alert("Copied ✅"));
+  }
+});
+
+/* === Send Prompt to OpenAI API === */
+async function sendPromptToAPI(promptText, cardDiv){
+  if(!apiKey){alert("Enter your API key first."); return;}
+  const responseDiv = cardDiv.querySelector('.response');
+  responseDiv.innerText = "⏳ Generating response...";
+  try{
+    const res = await fetch("https://api.openai.com/v1/chat/completions",{
+      method:"POST",
+      headers:{
+        "Content-Type":"application/json",
+        "Authorization": `Bearer ${apiKey}`
+      },
+      body: JSON.stringify({
+        model:"gpt-3.5-turbo",
+        messages:[{role:"user", content: masterPersona + "\n\n" + promptText}],
+        temperature:0.7,
+        max_tokens:500
+      })
+    });
+    const data = await res.json();
+    if(data.choices && data.choices[0].message.content){
+      responseDiv.innerText = data.choices[0].message.content;
+    } else {
+      responseDiv.innerText = "❌ No response returned.";
+    }
+  }catch(err){
+    responseDiv.innerText = "❌ Error: "+err;
+  }
+}
+
+/* === Initialize === */
+populateFavorites();
+</script>
+
+</body>
+</html>
